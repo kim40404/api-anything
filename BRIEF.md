@@ -8,11 +8,11 @@
 
 | Hal | Status |
 |---|---|
-| Tes otomatis | ✅ 11/11 lulus, termasuk rekaman Chromium headless sungguhan |
-| Demo shop: 7 endpoint (REST + GraphQL) | ✅ ter-infer benar; 6/6 endpoint baca terverifikasi live |
-| SDK, MCP stdio, contract test, `tsc --strict` | ✅ jalan |
+| Tes otomatis | ✅ 11/11 lulus di Linux & Windows lokal (2026-12-24; termasuk rekaman Chromium headless sungguhan & `tsc --strict`) |
+| Uji nyata CLI (`record` → `build` → `verify`) | ✅ Live `http://localhost:4321/`: 12 request → 10 API call → 7 endpoint (REST + GraphQL), **6/6 (100%)** endpoint baca terverifikasi live dengan `--token demo-token-123` pada 2026-12-24 |
+| SDK, MCP stdio, contract test, `tsc --strict` | ✅ jalan di Windows & Linux (`file://` dynamic ESM import & standalone `shop-server.mjs` diperbaiki 2026-12-24) |
 | Kebocoran secret ke output | ✅ dites: token dan `api_key` tidak muncul di file hasil mana pun |
-| Situs nyata (Tokopedia, dll.) | ❌ belum dicoba — **lakukan sebelum launch** |
+| Situs nyata (Tokopedia, dll.) | ⚠️ Alur penuh browser nyata di server lokal terverifikasi 6/6 (2026-12-24); uji di 3 situs produksi dengan sesi login kamu perlu dilakukan manual sebelum launch |
 
 ## Arsitektur
 

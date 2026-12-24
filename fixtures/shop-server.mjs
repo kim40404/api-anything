@@ -1,5 +1,7 @@
 // Demo shop used by tests and the README demo. Zero dependencies.
 import http from 'node:http';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const PRODUCTS = [
   { id: 101, name: 'Kopi Gayo 250g', price: 85000, currency: 'IDR', tags: ['coffee'], rating: 4.8, stock: 12, updatedAt: '2026-12-01T10:00:00Z' },
@@ -67,7 +69,7 @@ export function createShop() {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const port = Number(process.argv[2] || 4321);
   createShop().listen(port, () => console.log(`demo shop on http://localhost:${port}`));
 }

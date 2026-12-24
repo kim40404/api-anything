@@ -3,12 +3,50 @@
   "version": "0.1.0",
   "description": "Turn any website into a typed SDK, an MCP server and an agent skill, from your own browser session. Verified against the live site.",
   "type": "module",
-  "bin": { "api-anything": "bin/api-anything.js" },
-  "files": ["bin", "src", "skills", "README.md", "LICENSE"],
-  "scripts": { "test": "node --test" },
-  "engines": { "node": ">=18.17" },
-  "peerDependencies": { "playwright": ">=1.40" },
-  "peerDependenciesMeta": { "playwright": { "optional": true } },
-  "keywords": ["mcp", "mcp-server", "reverse-engineering", "har", "sdk-generator", "openapi", "claude-code", "agent-skills", "scraping", "api"],
-  "license": "MIT"
+  "bin": {
+    "api-anything": "bin/api-anything.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "peerDependencies": {
+    "playwright": ">=1.40"
+  },
+  "peerDependenciesMeta": {
+    "playwright": {
+      "optional": true
+    }
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "reverse-engineering",
+    "har",
+    "sdk-generator",
+    "openapi",
+    "claude-code",
+    "agent-skills",
+    "scraping",
+    "api"
+  ],
+  "license": "MIT",
+  "author": "Kimsang Silalahi",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kim40404/api-anything.git"
+  },
+  "homepage": "https://github.com/kim40404/api-anything#readme",
+  "bugs": {
+    "url": "https://github.com/kim40404/api-anything/issues"
+  }
 }

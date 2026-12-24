@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createShop } from '../fixtures/shop-server.mjs';
 import { buildFromHar } from '../src/cli.js';
 import { verify } from '../src/verify.js';
@@ -87,7 +87,7 @@ test('synthetic HAR → build → verify → SDK → MCP → contract tests → 
   assert.ok(fs.existsSync(path.join(out, 'verify-report.json')));
 
   // the SDK works on its own
-  const { Client, ApiError } = await import(path.join(out, 'index.mjs'));
+  const { Client, ApiError } = await import(pathToFileURL(path.join(out, 'index.mjs')).href);
   const api = new Client({ token: TOKEN });
   assert.equal((await api.getProduct({ productId: 103 })).name, 'Bika Ambon');
   assert.equal((await api.listProducts({ page: 1, limit: 3 })).items.length, 3);
@@ -128,10 +128,10 @@ test('synthetic HAR → build → verify → SDK → MCP → contract tests → 
   assert.ok(oa.components.securitySchemes.authorization);
 
   // index.d.ts type-checks in strict mode (when TypeScript is available)
-  const tsc = [path.join(ROOT, 'node_modules/.bin/tsc'), '/opt/npm-tools/node_modules/.bin/tsc'].find((p) => fs.existsSync(p));
-  if (tsc) {
+  const tscJs = [path.join(ROOT, 'node_modules/typescript/bin/tsc'), '/opt/npm-tools/node_modules/typescript/bin/tsc'].find((p) => fs.existsSync(p));
+  if (tscJs) {
     fs.writeFileSync(path.join(out, 'use.ts'), `import { Client } from './index.mjs';\nconst c = new Client();\nasync function f() { const p = await c.getProduct({ productId: 1 }); const n: number = p.price; const t: string[] = p.tags; return [n, t]; }\nexport { f };\n`);
-    const r2 = spawnSync(tsc, ['--noEmit', '--strict', '--target', 'es2022', '--module', 'nodenext', '--moduleResolution', 'nodenext', 'use.ts'], { cwd: out, encoding: 'utf8' });
+    const r2 = spawnSync(process.execPath, [tscJs, '--noEmit', '--strict', '--target', 'es2022', '--module', 'nodenext', '--moduleResolution', 'nodenext', 'use.ts'], { cwd: out, encoding: 'utf8' });
     assert.equal(r2.status, 0, r2.stdout + r2.stderr);
   }
 });

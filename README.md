@@ -8,7 +8,7 @@ Use the site normally in a real browser for a minute. api-anything watches the n
 the private API behind it, and writes code your agent can call, with no scraping of HTML and no API key
 from the vendor.
 
-[![CI](https://github.com/OWNER/api-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/api-anything/actions)
+[![CI](https://github.com/kim40404/api-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/api-anything/actions)
 ![deps](https://img.shields.io/badge/runtime%20deps-0-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
