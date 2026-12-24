@@ -1,0 +1,553 @@
+{
+  "generator": "api-anything@0.1.0",
+  "meta": {
+    "slug": "shop",
+    "title": "localhost:4321",
+    "source": "shop.har",
+    "envPrefix": "SHOP",
+    "origins": [
+      "http://localhost:4321"
+    ],
+    "auth": [
+      {
+        "name": "authorization",
+        "type": "bearer"
+      },
+      {
+        "name": "query:api_key",
+        "type": "query"
+      }
+    ],
+    "endpoints": 7,
+    "readOnly": 6
+  },
+  "endpoints": [
+    {
+      "name": "createCartItem",
+      "method": "POST",
+      "origin": "http://localhost:4321",
+      "pathTemplate": "/api/v1/cart/items",
+      "pathParams": [],
+      "query": [],
+      "sensitiveQuery": [],
+      "body": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "integer"
+          },
+          "qty": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "productId",
+          "qty"
+        ]
+      },
+      "bodyType": "json",
+      "graphql": null,
+      "response": {
+        "type": "object",
+        "properties": {
+          "cartId": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "productId": {
+                  "type": "integer"
+                },
+                "qty": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "productId",
+                "qty"
+              ]
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cartId",
+          "items",
+          "total"
+        ]
+      },
+      "statuses": [
+        201
+      ],
+      "samples": 1,
+      "pagination": null,
+      "readOnly": null,
+      "replay": [
+        {
+          "url": "http://localhost:4321/api/v1/cart/items",
+          "body": {
+            "productId": 101,
+            "qty": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "getMe",
+      "method": "GET",
+      "origin": "http://localhost:4321",
+      "pathTemplate": "/api/v1/me",
+      "pathParams": [],
+      "query": [],
+      "sensitiveQuery": [],
+      "body": null,
+      "bodyType": null,
+      "graphql": null,
+      "response": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "plan": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "plan"
+        ]
+      },
+      "statuses": [
+        200
+      ],
+      "samples": 1,
+      "pagination": null,
+      "readOnly": true,
+      "replay": [
+        {
+          "url": "http://localhost:4321/api/v1/me",
+          "body": null
+        }
+      ]
+    },
+    {
+      "name": "listProducts",
+      "method": "GET",
+      "origin": "http://localhost:4321",
+      "pathTemplate": "/api/v1/products",
+      "pathParams": [],
+      "query": [
+        {
+          "name": "page",
+          "required": true,
+          "type": "integer",
+          "sensitive": false,
+          "example": "1"
+        },
+        {
+          "name": "limit",
+          "required": true,
+          "type": "integer",
+          "sensitive": false,
+          "example": "2"
+        }
+      ],
+      "sensitiveQuery": [],
+      "body": null,
+      "bodyType": null,
+      "graphql": null,
+      "response": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "number"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "rating": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "stock": {
+                  "type": "integer"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "price",
+                "currency",
+                "tags",
+                "rating",
+                "stock",
+                "updatedAt"
+              ]
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "total",
+          "next"
+        ]
+      },
+      "statuses": [
+        200
+      ],
+      "samples": 2,
+      "pagination": "page",
+      "readOnly": true,
+      "replay": [
+        {
+          "url": "http://localhost:4321/api/v1/products?page=1&limit=2",
+          "body": null
+        },
+        {
+          "url": "http://localhost:4321/api/v1/products?page=2&limit=2",
+          "body": null
+        }
+      ]
+    },
+    {
+      "name": "getProduct",
+      "method": "GET",
+      "origin": "http://localhost:4321",
+      "pathTemplate": "/api/v1/products/{productId}",
+      "pathParams": [
+        {
+          "name": "productId",
+          "type": "integer",
+          "example": "101",
+          "index": 3
+        }
+      ],
+      "query": [],
+      "sensitiveQuery": [],
+      "body": null,
+      "bodyType": null,
+      "graphql": null,
+      "response": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "stock": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "price",
+          "currency",
+          "tags",
+          "rating",
+          "stock",
+          "updatedAt"
+        ]
+      },
+      "statuses": [
+        200
+      ],
+      "samples": 3,
+      "pagination": null,
+      "readOnly": true,
+      "replay": [
+        {
+          "url": "http://localhost:4321/api/v1/products/101",
+          "body": null
+        },
+        {
+          "url": "http://localhost:4321/api/v1/products/102",
+          "body": null
+        },
+        {
+          "url": "http://localhost:4321/api/v1/products/103",
+          "body": null
+        }
+      ]
+    },
+    {
+      "name": "listProductReviews",
+      "method": "GET",
+      "origin": "http://localhost:4321",
+      "pathTemplate": "/api/v1/products/{productId}/reviews",
+      "pathParams": [
+        {
+          "name": "productId",
+          "type": "integer",
+          "example": "101",
+          "index": 3
+        }
+      ],
+      "query": [],
+      "sensitiveQuery": [],
+      "body": null,
+      "bodyType": null,
+      "graphql": null,
+      "response": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "author": {
+              "type": "string"
+            },
+            "stars": {
+              "type": "integer"
+            },
+            "text": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "id",
+            "author",
+            "stars",
+            "text",
+            "createdAt"
+          ]
+        }
+      },
+      "statuses": [
+        200
+      ],
+      "samples": 1,
+      "pagination": null,
+      "readOnly": true,
+      "replay": [
+        {
+          "url": "http://localhost:4321/api/v1/products/101/reviews",
+          "body": null
+        }
+      ]
+    },
+    {
+      "name": "search",
+      "method": "GET",
+      "origin": "http://localhost:4321",
+      "pathTemplate": "/api/v1/search",
+      "pathParams": [],
+      "query": [
+        {
+          "name": "q",
+          "required": true,
+          "type": "string",
+          "sensitive": false,
+          "example": "kopi"
+        }
+      ],
+      "sensitiveQuery": [
+        "api_key"
+      ],
+      "body": null,
+      "bodyType": null,
+      "graphql": null,
+      "response": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          }
+        },
+        "required": [
+          "query",
+          "results"
+        ]
+      },
+      "statuses": [
+        200
+      ],
+      "samples": 1,
+      "pagination": null,
+      "readOnly": true,
+      "replay": [
+        {
+          "url": "http://localhost:4321/api/v1/search?q=kopi",
+          "body": null
+        }
+      ]
+    },
+    {
+      "name": "getCategories",
+      "method": "POST",
+      "origin": "http://localhost:4321",
+      "pathTemplate": "/graphql",
+      "pathParams": [],
+      "query": [],
+      "sensitiveQuery": [],
+      "body": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit"
+        ]
+      },
+      "bodyType": "json",
+      "graphql": {
+        "operationName": "GetCategories",
+        "query": "query GetCategories($limit: Int) { categories(limit: $limit) { slug name } }",
+        "extensions": null
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "slug": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "name"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "categories"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "statuses": [
+        200
+      ],
+      "samples": 1,
+      "pagination": null,
+      "readOnly": true,
+      "replay": [
+        {
+          "url": "http://localhost:4321/graphql",
+          "body": {
+            "operationName": "GetCategories",
+            "query": "query GetCategories($limit: Int) { categories(limit: $limit) { slug name } }",
+            "variables": {
+              "limit": 5
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

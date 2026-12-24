@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { createShop } from '../fixtures/shop-server.mjs';
+import { buildFromHar } from '../src/cli.js';
+import { verify } from '../src/verify.js';
+import { record } from '../src/record.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'api-anything-'));
+const TOKEN = 'demo-token-123';
+const EXPECTED = ['createCartItem', 'getCategories', 'getMe', 'getProduct', 'listProductReviews', 'listProducts', 'search'];
+
+let server, base;
+test.before(async () => {
+  server = createShop();
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(() => server.close());
+
+/** Make a HAR the way a browser would, by really calling the server. */
+async function syntheticHar(file) {
+  const calls = [
+    ['GET', '/'], ['GET', '/app.js'],
+    ['GET', '/api/v1/products?page=1&limit=2'], ['GET', '/api/v1/products?page=2&limit=2'],
+    ['GET', '/api/v1/products/101'], ['GET', '/api/v1/products/102'], ['GET', '/api/v1/products/103'],
+    ['GET', '/api/v1/products/101/reviews'], ['GET', '/api/v1/me', { authorization: `Bearer ${TOKEN}` }],
+    ['GET', '/api/v1/search?q=kopi&api_key=SECRET-KEY-SHOULD-NOT-LEAK'],
+    ['POST', '/api/v1/cart/items', { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, { productId: 101, qty: 2 }],
+    ['POST', '/graphql', { 'content-type': 'application/json' }, { operationName: 'GetCategories', query: 'query GetCategories($limit: Int) { categories(limit: $limit) { slug name } }', variables: { limit: 5 } }],
+  ];
+  const entries = [];
+  for (const [method, p, headers = {}, body] of calls) {
+    const res = await fetch(base + p, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    const text = await res.text();
+    entries.push({
+      startedDateTime: new Date().toISOString(),
+      request: { method, url: base + p, headers: Object.entries(headers).map(([name, value]) => ({ name, value })), ...(body ? { postData: { mimeType: 'application/json', text: JSON.stringify(body) } } : {}) },
+      response: { status: res.status, headers: [], content: { mimeType: res.headers.get('content-type'), text } },
+    });
+  }
+  fs.writeFileSync(file, JSON.stringify({ log: { version: '1.2', entries } }));
+}
+
+function mcp(dir, messages, env = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(dir, 'mcp-server.mjs')], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'inherit'] });
+    const out = new Map();
+    let buf = '';
+    child.stdout.on('data', (d) => {
+      buf += d;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) { const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); out.set(m.id, m); }
+      if ([...messages.filter((m) => m.id !== undefined)].every((m) => out.has(m.id))) { child.kill(); resolve(out); }
+    });
+    setTimeout(() => { child.kill(); reject(new Error(`MCP timeout, got ${[...out.keys()]}`)); }, 8000);
+    for (const m of messages) child.stdin.write(JSON.stringify(m) + '\n');
+  });
+}
+
+test('synthetic HAR → build → verify → SDK → MCP → contract tests → types', async () => {
+  const dir = tmp();
+  const har = path.join(dir, 'shop.har');
+  await syntheticHar(har);
+  const out = path.join(dir, 'shop-api');
+  const r = buildFromHar(har, { out, name: 'shop' });
+  assert.deepEqual(r.endpoints.map((e) => e.name).sort(), EXPECTED);
+  assert.equal(r.meta.envPrefix, 'SHOP');
+
+  // no secret from the recording may reach any generated file
+  for (const f of fs.readdirSync(out)) {
+    const text = fs.readFileSync(path.join(out, f), 'utf8');
+    assert.ok(!text.includes(TOKEN), `${f} leaks the token`);
+    assert.ok(!text.includes('SECRET-KEY-SHOULD-NOT-LEAK'), `${f} leaks the api_key`);
+  }
+
+  const noAuth = await verify(out, {});
+  assert.equal(noAuth.tested, 6);
+  assert.equal(noAuth.passed, 5, 'getMe needs the token');
+  const withAuth = await verify(out, { token: TOKEN });
+  assert.equal(withAuth.passed, 6, JSON.stringify(withAuth.results));
+  assert.ok(fs.existsSync(path.join(out, 'verify-report.json')));
+
+  // the SDK works on its own
+  const { Client, ApiError } = await import(path.join(out, 'index.mjs'));
+  const api = new Client({ token: TOKEN });
+  assert.equal((await api.getProduct({ productId: 103 })).name, 'Bika Ambon');
+  assert.equal((await api.listProducts({ page: 1, limit: 3 })).items.length, 3);
+  assert.equal((await api.createCartItem({ body: { productId: 102, qty: 1 } })).total, 170000);
+  assert.deepEqual((await api.getCategories({ variables: { limit: 1 } })).data.categories, [{ slug: 'coffee', name: 'Kopi' }]);
+  await assert.rejects(new Client({}).getMe(), (e) => e instanceof ApiError && e.status === 401);
+
+  // MCP server: read-only by default, writes behind a flag
+  const msgs = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'search', arguments: { q: 'bika' } } },
+    { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'createCartItem', arguments: { body: { productId: 1, qty: 1 } } } },
+    { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'getMe', arguments: {} } },
+    { jsonrpc: '2.0', id: 6, method: 'nope/unknown' },
+  ];
+  const res = await mcp(out, msgs, { SHOP_TOKEN: TOKEN });
+  assert.equal(res.get(1).result.serverInfo.name, 'shop-api');
+  const names = res.get(2).result.tools.map((t) => t.name);
+  assert.ok(!names.includes('createCartItem'));
+  assert.equal(names.length, 6);
+  assert.match(res.get(3).result.content[0].text, /Bika Ambon/);
+  assert.equal(res.get(4).result.isError, true);
+  assert.match(res.get(5).result.content[0].text, /"plan": "pro"/);
+  assert.equal(res.get(6).error.code, -32601);
+  const writes = await mcp(out, [{ jsonrpc: '2.0', id: 1, method: 'tools/list' }], { SHOP_ALLOW_WRITES: '1' });
+  assert.equal(writes.get(1).result.tools.length, 7);
+
+  // generated contract tests pass against the live server
+  const ct = spawnSync(process.execPath, ['--test', 'verify-contract.mjs'], { cwd: out, env: { ...process.env, SHOP_TOKEN: TOKEN }, encoding: 'utf8' });
+  assert.equal(ct.status, 0, ct.stdout + ct.stderr);
+
+  // openapi is well-formed
+  const oa = JSON.parse(fs.readFileSync(path.join(out, 'openapi.json'), 'utf8'));
+  assert.equal(oa.openapi, '3.1.0');
+  assert.ok(oa.paths['/api/v1/products/{productId}'].get);
+  assert.ok(oa.components.securitySchemes.authorization);
+
+  // index.d.ts type-checks in strict mode (when TypeScript is available)
+  const tsc = [path.join(ROOT, 'node_modules/.bin/tsc'), '/opt/npm-tools/node_modules/.bin/tsc'].find((p) => fs.existsSync(p));
+  if (tsc) {
+    fs.writeFileSync(path.join(out, 'use.ts'), `import { Client } from './index.mjs';\nconst c = new Client();\nasync function f() { const p = await c.getProduct({ productId: 1 }); const n: number = p.price; const t: string[] = p.tags; return [n, t]; }\nexport { f };\n`);
+    const r2 = spawnSync(tsc, ['--noEmit', '--strict', '--target', 'es2022', '--module', 'nodenext', '--moduleResolution', 'nodenext', 'use.ts'], { cwd: out, encoding: 'utf8' });
+    assert.equal(r2.status, 0, r2.stdout + r2.stderr);
+  }
+});
+
+test('real browser recording (Playwright) gives the same endpoints', async (t) => {
+  let har;
+  try {
+    har = await record(`${base}/`, { out: path.join(tmp(), 'rec.har'), headless: true, waitMs: 2500, profile: false, log: () => {} });
+  } catch (e) {
+    if (/needs Playwright|Executable doesn't exist|browserType\.launch/.test(e.message)) return t.skip('Playwright/Chromium not installed');
+    throw e;
+  }
+  const r = buildFromHar(har, { out: path.join(tmp(), 'out') });
+  assert.deepEqual(r.endpoints.map((e) => e.name).sort(), EXPECTED);
+  const v = await verify(r.outDir, { token: TOKEN });
+  assert.equal(v.passed, v.tested);
+});
+
+test('CLI build with no API calls explains what to do', () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'empty.har'), JSON.stringify({ log: { entries: [] } }));
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'bin/api-anything.js'), 'build', path.join(dir, 'empty.har')], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /No API calls found/);
+  const bad = spawnSync(process.execPath, [path.join(ROOT, 'bin/api-anything.js'), 'inspect', path.join(dir, 'nope.har')], { encoding: 'utf8' });
+  assert.equal(bad.status, 1);
+});

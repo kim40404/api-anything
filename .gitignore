@@ -1,0 +1,4 @@
+node_modules/
+*.har
+!examples/**/*.har
+.api-anything/

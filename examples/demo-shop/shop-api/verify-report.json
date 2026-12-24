@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-24T13:10:24.681Z",
+  "passed": 6,
+  "tested": 6,
+  "score": 1,
+  "results": [
+    {
+      "name": "createCartItem",
+      "skipped": "write endpoint (not replayed)"
+    },
+    {
+      "name": "getMe",
+      "ok": true,
+      "problems": [],
+      "ms": 53
+    },
+    {
+      "name": "listProducts",
+      "ok": true,
+      "problems": [],
+      "ms": 4
+    },
+    {
+      "name": "getProduct",
+      "ok": true,
+      "problems": [],
+      "ms": 3
+    },
+    {
+      "name": "listProductReviews",
+      "ok": true,
+      "problems": [],
+      "ms": 3
+    },
+    {
+      "name": "search",
+      "ok": true,
+      "problems": [],
+      "ms": 2
+    },
+    {
+      "name": "getCategories",
+      "ok": true,
+      "problems": [],
+      "ms": 8
+    }
+  ]
+}
