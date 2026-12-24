@@ -21,7 +21,7 @@ test.before(async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
-test.after(() => server.close());
+test.after(() => { server.closeAllConnections?.(); server.close(); });
 
 /** Make a HAR the way a browser would, by really calling the server. */
 async function syntheticHar(file) {
@@ -52,14 +52,30 @@ function mcp(dir, messages, env = {}) {
     const child = spawn(process.execPath, [path.join(dir, 'mcp-server.mjs')], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'inherit'] });
     const out = new Map();
     let buf = '';
+    const timer = setTimeout(() => { child.kill(); reject(new Error(`MCP timeout, got ${[...out.keys()]}`)); }, 8000);
     child.stdout.on('data', (d) => {
       buf += d;
       let i;
       while ((i = buf.indexOf('\n')) >= 0) { const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); out.set(m.id, m); }
-      if ([...messages.filter((m) => m.id !== undefined)].every((m) => out.has(m.id))) { child.kill(); resolve(out); }
+      if ([...messages.filter((m) => m.id !== undefined)].every((m) => out.has(m.id))) {
+        clearTimeout(timer);
+        child.stdin.end();
+        child.kill();
+        resolve(out);
+      }
     });
-    setTimeout(() => { child.kill(); reject(new Error(`MCP timeout, got ${[...out.keys()]}`)); }, 8000);
     for (const m of messages) child.stdin.write(JSON.stringify(m) + '\n');
+  });
+}
+
+function runAsync(cmd, args, opts = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { ...opts, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '', stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    child.on('error', reject);
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
   });
 }
 
@@ -117,9 +133,12 @@ test('synthetic HAR → build → verify → SDK → MCP → contract tests → 
   const writes = await mcp(out, [{ jsonrpc: '2.0', id: 1, method: 'tools/list' }], { SHOP_ALLOW_WRITES: '1' });
   assert.equal(writes.get(1).result.tools.length, 7);
 
-  // generated contract tests pass against the live server
-  const ct = spawnSync(process.execPath, ['--test', 'verify-contract.mjs'], { cwd: out, env: { ...process.env, SHOP_TOKEN: TOKEN }, encoding: 'utf8' });
+  // generated contract tests pass against the live server (async spawn so our in-process HTTP server can answer)
+  const ctEnv = { ...process.env, SHOP_TOKEN: TOKEN };
+  delete ctEnv.NODE_TEST_CONTEXT;
+  const ct = await runAsync(process.execPath, ['--test', 'verify-contract.mjs'], { cwd: out, env: ctEnv });
   assert.equal(ct.status, 0, ct.stdout + ct.stderr);
+  assert.doesNotMatch(ct.stderr, /skipping running files/);
 
   // openapi is well-formed
   const oa = JSON.parse(fs.readFileSync(path.join(out, 'openapi.json'), 'utf8'));
