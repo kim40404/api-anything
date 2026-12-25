@@ -86,7 +86,7 @@
       ],
       "samples": 1,
       "pagination": null,
-      "readOnly": null,
+      "readOnly": false,
       "replay": [
         {
           "url": "http://localhost:4321/api/v1/cart/items",

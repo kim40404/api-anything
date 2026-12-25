@@ -1,0 +1,42 @@
+name: Feature Request
+description: Propose an enhancement to inference, codegen targets, MCP tooling, or CLI workflows
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component Area
+      options:
+        - "Endpoint & JSON Schema Inference"
+        - "TypeScript / JavaScript SDK Codegen"
+        - "Python SDK & CLI Tooling (client.py / har_inspect.py)"
+        - "MCP Server & Agent Skill (mcp-server.mjs / SKILL.md)"
+        - "OpenAPI 3.1 & Contract Verification"
+        - "Browser Capture & Shell/CI Workflows"
+        - "New Language / Runtime Target"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What real-world API pattern or developer workflow is currently difficult or unsupported?
+      placeholder: "e.g. Cursor-paginated endpoints require manually threading `next_cursor` across loops..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How should this work from the CLI, generated SDK, or MCP server? Note how it preserves zero runtime dependencies and zero-secret safety.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any workarounds or alternative designs you evaluated?

@@ -4,3 +4,5 @@ dist/
 !examples/demo-shop/shop.har
 .api-anything/
 .env
+__pycache__/
+*.pyc

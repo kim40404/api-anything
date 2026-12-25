@@ -72,6 +72,7 @@ const ENV = (typeof process !== 'undefined' && process.env) || {};
 export class Client {
   constructor(options = {}) {
     this.options = {
+      baseUrl: ENV.SHOP_BASE_URL,
       token: ENV.SHOP_TOKEN,
       cookie: ENV.SHOP_COOKIE,
       headers: ENV.SHOP_HEADERS ? JSON.parse(ENV.SHOP_HEADERS) : undefined,

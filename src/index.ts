@@ -49,11 +49,13 @@ export {
 
 export {
   pascal,
+  snake,
   runtimeSpec,
   describe,
   genEndpointsModule,
   genIndex,
   genDts,
+  genPythonClient,
   genMcpServer,
   genOpenApi,
   genSkill,

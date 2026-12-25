@@ -8,7 +8,7 @@ export const ENDPOINTS = {
     "query": [],
     "bodyType": "json",
     "graphql": null,
-    "readOnly": null,
+    "readOnly": false,
     "description": "POST /api/v1/cart/items. Returns an object with cartId, items, total."
   },
   "getMe": {

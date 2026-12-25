@@ -57,7 +57,7 @@ const HELP = `api-anything — any website → typed SDK + MCP server + agent sk
   api-anything inspect <file.har> [--host ...]  list the endpoints that would be generated
   api-anything verify <dir> [--token T] [--cookie C] [--header "K: V"] [--base-url URL]
 
-Output (<dir>): index.mjs + index.d.ts (SDK), mcp-server.mjs, SKILL.md, openapi.json, verify-contract.mjs
+Output (<dir>): index.mjs + index.d.ts (TS/ESM SDK), client.py (Python SDK), mcp-server.mjs, SKILL.md, openapi.json, verify-contract.mjs
 Secrets (tokens, cookies, api keys) are never written to the output. Auth is read from env vars at run time.`;
 
 export function parseArgs(argv: string[]): ParsedCliArgs {

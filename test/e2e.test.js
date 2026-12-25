@@ -87,8 +87,11 @@ test('synthetic HAR → build → verify → SDK → MCP → contract tests → 
   const r = buildFromHar(har, { out, name: 'shop' });
   assert.deepEqual(r.endpoints.map((e) => e.name).sort(), EXPECTED);
   assert.equal(r.meta.envPrefix, 'SHOP');
+  assert.equal(r.files.length, 12);
+  assert.ok(r.files.includes('client.py'));
+  assert.ok(fs.existsSync(path.join(out, 'client.py')));
 
-  // no secret from the recording may reach any generated file
+  // no secret from the recording may reach any generated file (including client.py)
   for (const f of fs.readdirSync(out)) {
     const text = fs.readFileSync(path.join(out, f), 'utf8');
     assert.ok(!text.includes(TOKEN), `${f} leaks the token`);
@@ -145,6 +148,41 @@ test('synthetic HAR → build → verify → SDK → MCP → contract tests → 
   assert.equal(oa.openapi, '3.1.0');
   assert.ok(oa.paths['/api/v1/products/{productId}'].get);
   assert.ok(oa.components.securitySchemes.authorization);
+
+  // generated Python SDK (client.py) works end-to-end against the live server (when Python >= 3.9 is available)
+  const pyBin = ['python3', 'python'].find((bin) => {
+    const chk = spawnSync(bin, ['-c', 'import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)'], { encoding: 'utf8' });
+    return chk.status === 0;
+  });
+  if (pyBin) {
+    const pyScript = [
+      'import sys',
+      `sys.path.insert(0, ${JSON.stringify(out)})`,
+      'from client import Client, ApiError',
+      'api = Client()',
+      'assert api.get_product(product_id=103)["name"] == "Bika Ambon"',
+      'assert len(api.list_products(page=1, limit=3)["items"]) == 3',
+      'assert api.get_me()["plan"] == "pro"',
+      'assert api.create_cart_item(body={"productId": 102, "qty": 1})["total"] == 170000',
+      'assert api.get_categories(variables={"limit": 1})["data"]["categories"] == [{"slug": "coffee", "name": "Kopi"}]',
+      'assert api.getProduct({"productId": 101})["id"] == 101',
+      'try:',
+      '    Client(token="").get_me()',
+      '    raise AssertionError("expected 401 ApiError")',
+      'except ApiError as err:',
+      '    assert err.status == 401',
+    ].join('\n');
+    const pyRun = await runAsync(pyBin, ['-c', pyScript], {
+      cwd: out,
+      env: { ...process.env, SHOP_TOKEN: TOKEN, SHOP_BASE_URL: base, PYTHONDONTWRITEBYTECODE: '1' },
+    });
+    assert.equal(pyRun.status, 0, pyRun.stdout + pyRun.stderr);
+
+    const pyValidate = await runAsync(pyBin, [path.join(ROOT, 'python/har_inspect.py'), 'validate', out], {
+      env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
+    });
+    assert.equal(pyValidate.status, 0, pyValidate.stdout + pyValidate.stderr);
+  }
 
   // index.d.ts type-checks in strict mode (when TypeScript is available)
   const tscJs = [path.join(ROOT, 'node_modules/typescript/bin/tsc'), '/opt/npm-tools/node_modules/typescript/bin/tsc'].find((p) => fs.existsSync(p));

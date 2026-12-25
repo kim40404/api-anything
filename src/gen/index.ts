@@ -36,6 +36,101 @@ export function pascal(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+const PY_KEYWORDS = new Set([
+  'False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue',
+  'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import',
+  'in', 'is', 'lambda', 'match', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'try',
+  'while', 'with', 'yield', 'case', 'call',
+]);
+
+/** Convert an operation name (camelCase / PascalCase) into a safe Python snake_case identifier. */
+export function snake(s: string): string {
+  const raw = s
+    .replace(/([A-Z]{2,})([A-Z][a-z])/g, '$1_$2')
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toLowerCase();
+  const base = !raw ? 'call_endpoint' : /^\d/.test(raw) ? `op_${raw}` : raw;
+  return PY_KEYWORDS.has(base) ? `${base}_` : base;
+}
+
+function pyStr(s: string): string {
+  return JSON.stringify(s).replace(/\\u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})/g, (_, hi: string, lo: string) => {
+    const cp = ((parseInt(hi, 16) - 0xd800) << 10) + (parseInt(lo, 16) - 0xdc00) + 0x10000;
+    return `\\U${cp.toString(16).padStart(8, '0')}`;
+  });
+}
+
+function toPyLiteral(value: unknown, indent = ''): string {
+  if (value === null || value === undefined) return 'None';
+  if (typeof value === 'boolean') return value ? 'True' : 'False';
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : 'None';
+  if (typeof value === 'string') return pyStr(value);
+  if (Array.isArray(value)) {
+    if (!value.length) return '[]';
+    const next = indent + '    ';
+    return `[\n${value.map((v) => `${next}${toPyLiteral(v, next)},`).join('\n')}\n${indent}]`;
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (!entries.length) return '{}';
+    const next = indent + '    ';
+    return `{\n${entries.map(([k, v]) => `${next}${pyStr(k)}: ${toPyLiteral(v, next)},`).join('\n')}\n${indent}}`;
+  }
+  return 'None';
+}
+
+function pySchemaSummary(schema?: JsonSchemaNode | null, depth = 0): string {
+  if (!schema || !schema.type || depth > 2) return 'Any';
+  const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+  const parts = types.map((t) => {
+    switch (t) {
+      case 'null':
+        return 'None';
+      case 'boolean':
+        return 'bool';
+      case 'integer':
+        return 'int';
+      case 'number':
+        return 'float';
+      case 'string':
+        return 'str';
+      case 'array':
+        return `list[${pySchemaSummary(schema.items, depth + 1)}]`;
+      case 'object': {
+        const props = Object.entries(schema.properties || {});
+        if (!props.length || depth >= 2) return 'dict[str, Any]';
+        const req = new Set(schema.required || []);
+        const preview = props
+          .slice(0, 8)
+          .map(([k, v]) => `${k}${req.has(k) ? '' : '?'}: ${pySchemaSummary(v, depth + 1)}`)
+          .join(', ');
+        return `{${preview}${props.length > 8 ? ', ...' : ''}}`;
+      }
+      default:
+        return 'Any';
+    }
+  });
+  return parts.join(' | ');
+}
+
+function pyReturnAnnotation(schema?: JsonSchemaNode | null): string {
+  if (!schema || !schema.type) return 'Any';
+  const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+  const mapped = types.map((t) => {
+    if (t === 'null') return 'None';
+    if (t === 'boolean') return 'bool';
+    if (t === 'integer') return 'int';
+    if (t === 'number') return 'float';
+    if (t === 'string') return 'str';
+    if (t === 'array') return 'list[Any]';
+    if (t === 'object') return 'dict[str, Any]';
+    return 'Any';
+  });
+  return [...new Set(mapped)].join(' | ');
+}
+
 /** Compact runtime description of each endpoint (what the SDK and MCP server need). */
 export function runtimeSpec(endpoints: InferredEndpoint[]): Record<string, RuntimeEndpointSpec> {
   const out: Record<string, RuntimeEndpointSpec> = {};
@@ -112,6 +207,7 @@ const ENV = (typeof process !== 'undefined' && process.env) || {};
 export class Client {
   constructor(options = {}) {
     this.options = {
+      baseUrl: ENV.${meta.envPrefix}_BASE_URL,
       token: ENV.${meta.envPrefix}_TOKEN,
       cookie: ENV.${meta.envPrefix}_COOKIE,
       headers: ENV.${meta.envPrefix}_HEADERS ? JSON.parse(ENV.${meta.envPrefix}_HEADERS) : undefined,
@@ -177,6 +273,318 @@ ${methods.join('\n')}
 export type EndpointName = ${endpoints.map((e) => JSON.stringify(e.name)).join(' | ') || 'never'};
 export declare function createClient(options?: ClientOptions): Client;
 export declare const ENDPOINTS: Record<EndpointName, { name: string; method: string; origin: string; path: string; readOnly: boolean; description: string }>;
+`;
+}
+
+export function genPythonClient(endpoints: InferredEndpoint[], meta: BundleMeta): string {
+  const usedSnake = new Set<string>();
+  const methodBlocks: string[] = [];
+  const snakeMap: Record<string, string> = {};
+
+  for (const e of endpoints) {
+    let pyName = snake(e.name);
+    const base = pyName;
+    for (let n = 2; usedSnake.has(pyName); n++) pyName = `${base}_${n}`;
+    usedSnake.add(pyName);
+    snakeMap[pyName] = e.name;
+
+    const paramLines: string[] = [];
+    for (const p of e.pathParams) {
+      const sName = snake(p.name);
+      const label = sName !== p.name ? `${sName} / ${p.name}` : p.name;
+      paramLines.push(`            ${label} (${p.type === 'integer' ? 'int' : 'str'}, required): Path parameter.`);
+    }
+    for (const q of e.query) {
+      const sName = snake(q.name);
+      const label = sName !== q.name ? `${sName} / ${q.name}` : q.name;
+      const pyT = q.type === 'integer' ? 'int' : q.type === 'number' ? 'float' : q.type === 'boolean' ? 'bool' : 'str';
+      paramLines.push(`            ${label} (${pyT}, optional): Query parameter.`);
+    }
+    if (e.graphql) {
+      paramLines.push(`            variables (${pySchemaSummary(e.body)}, optional): GraphQL variables for ${e.graphql.operationName}.`);
+    } else if (e.body && e.method !== 'GET') {
+      paramLines.push(`            body (${pySchemaSummary(e.body)}, required): Request ${e.bodyType === 'form' ? 'form' : 'JSON'} payload.`);
+    }
+
+    const retType = pyReturnAnnotation(e.response);
+    const retDoc = pySchemaSummary(e.response);
+    const docBody = [
+      `        """${describe(e).replace(/"""/g, '\\"\\"\\"')}`,
+      ...(paramLines.length ? ['', '        Params:', ...paramLines] : []),
+      '',
+      `        Returns:`,
+      `            ${retDoc}`,
+      `        """`,
+    ].join('\n');
+
+    const aliasLine =
+      e.name !== pyName && !PY_KEYWORDS.has(e.name) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !usedSnake.has(e.name)
+        ? `\n    ${e.name} = ${pyName}`
+        : '';
+
+    methodBlocks.push(`    def ${pyName}(
+        self,
+        args: dict[str, Any] | None = None,
+        /,
+        *,
+        _opts: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> ${retType}:
+${docBody}
+        merged: dict[str, Any] = {}
+        if args is not None:
+            merged.update(args)
+        if kwargs:
+            merged.update(kwargs)
+        return self.call(${pyStr(e.name)}, merged, _opts=${'_opts'})${aliasLine}`);
+  }
+
+  return `"""Generated by api-anything ${VERSION} from ${meta.source}. Zero dependencies (Python 3.9+).
+
+Auth & configuration are read from environment variables at runtime (never stored on disk):
+  - ${meta.envPrefix}_BASE_URL: Override the upstream origin URL
+  - ${meta.envPrefix}_TOKEN: Sent as Authorization: Bearer <token> (or verbatim if prefixed)
+  - ${meta.envPrefix}_COOKIE: Sent as the Cookie request header
+  - ${meta.envPrefix}_HEADERS: Extra request headers as a JSON object string
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Any
+
+ENDPOINTS: dict[str, dict[str, Any]] = ${toPyLiteral(runtimeSpec(endpoints))}
+
+_SNAKE_TO_ENDPOINT: dict[str, str] = ${toPyLiteral(snakeMap)}
+
+
+class ApiError(Exception):
+    """Raised when the upstream API returns a non-2xx HTTP response."""
+
+    def __init__(self, status: int, body: Any, url: str) -> None:
+        preview = body if isinstance(body, str) else json.dumps(body)
+        suffix = f": {preview[:300]}" if body not in (None, "") else ""
+        super().__init__(f"HTTP {status} from {url}{suffix}")
+        self.status = status
+        self.body = body
+        self.url = url
+
+
+def _to_snake(name: str) -> str:
+    s = re.sub(r"([A-Z]{2,})([A-Z][a-z])", r"\\1_\\2", name)
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\\1_\\2", s)
+    return re.sub(r"[^A-Za-z0-9]+", "_", s).strip("_").lower()
+
+
+def _format_scalar(value: Any) -> str:
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    return str(value)
+
+
+def build_request(
+    ep: dict[str, Any],
+    args: dict[str, Any] | None = None,
+    opts: dict[str, Any] | None = None,
+) -> tuple[str, str, dict[str, str], bytes | None]:
+    """Build (url, method, headers, body_bytes) for an endpoint specification."""
+    a: dict[str, Any] = dict(args or {})
+    o: dict[str, Any] = dict(opts or {})
+
+    def _replace_param(match: re.Match[str]) -> str:
+        key = match.group(1)
+        snake_key = _to_snake(key)
+        if key in a and a[key] not in (None, ""):
+            val = a.pop(key)
+            a.pop(snake_key, None)
+        elif snake_key in a and a[snake_key] not in (None, ""):
+            val = a.pop(snake_key)
+        else:
+            raise ValueError(f'{ep["name"]}: missing path parameter "{key}"')
+        return urllib.parse.quote(_format_scalar(val), safe="")
+
+    path = re.sub(r"\\{(\\w+)\\}", _replace_param, ep["path"])
+    base_urls = o.get("base_urls") or {}
+    base = str(base_urls.get(ep["origin"]) or o.get("base_url") or ep["origin"]).rstrip("/")
+
+    query_pairs: list[tuple[str, str]] = []
+    for q in ep.get("query", ()):
+        q_name = q["name"]
+        q_snake = _to_snake(q_name)
+        val = None
+        if q_name in a:
+            val = a.pop(q_name)
+            a.pop(q_snake, None)
+        elif q_snake in a:
+            val = a.pop(q_snake)
+        if val is not None:
+            query_pairs.append((q_name, _format_scalar(val)))
+
+    extra_query = o.get("query") or {}
+    for k, v in extra_query.items():
+        if v is not None:
+            query_pairs.append((str(k), _format_scalar(v)))
+
+    url = f"{base}{path}"
+    if query_pairs:
+        url = f"{url}?{urllib.parse.urlencode(query_pairs)}"
+
+    headers: dict[str, str] = {
+        "Accept": "application/json",
+        "User-Agent": "api-anything-python/${VERSION}",
+    }
+    if o.get("headers"):
+        headers.update({str(k): str(v) for k, v in o["headers"].items()})
+    token = o.get("token")
+    if token:
+        headers["Authorization"] = (
+            token if re.match(r"^(?:bearer|basic|token)\\s", str(token), re.IGNORECASE) else f"Bearer {token}"
+        )
+    cookie = o.get("cookie")
+    if cookie:
+        headers["Cookie"] = str(cookie)
+
+    body_bytes: bytes | None = None
+    gql = ep.get("graphql")
+    if gql:
+        headers["Content-Type"] = "application/json"
+        variables = a["variables"] if "variables" in a else a
+        gql_payload: dict[str, Any] = {"operationName": gql["operationName"]}
+        if gql.get("query"):
+            gql_payload["query"] = gql["query"]
+        if gql.get("extensions"):
+            gql_payload["extensions"] = gql["extensions"]
+        gql_payload["variables"] = variables
+        body_bytes = json.dumps(gql_payload).encode("utf-8")
+    elif ep["method"] != "GET":
+        payload = a["body"] if "body" in a else (a if a else None)
+        if payload is not None:
+            if ep.get("bodyType") == "form" and isinstance(payload, dict):
+                headers["Content-Type"] = "application/x-www-form-urlencoded"
+                body_bytes = urllib.parse.urlencode({k: _format_scalar(v) for k, v in payload.items()}).encode("utf-8")
+            else:
+                headers["Content-Type"] = "application/json"
+                body_bytes = json.dumps(payload).encode("utf-8")
+
+    return url, str(ep["method"]), headers, body_bytes
+
+
+def call_endpoint(
+    ep: dict[str, Any],
+    args: dict[str, Any] | None = None,
+    opts: dict[str, Any] | None = None,
+) -> Any:
+    """Execute an HTTP call for an endpoint specification using stdlib urllib.request."""
+    url, method, headers, body_bytes = build_request(ep, args, opts)
+    timeout = float((opts or {}).get("timeout") or 30.0)
+    req = urllib.request.Request(url, data=body_bytes, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            if not raw:
+                return None
+            try:
+                return json.loads(raw)
+            except json.JSONDecodeError:
+                return raw
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", errors="replace")
+        parsed: Any = None
+        if raw:
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                parsed = raw
+        raise ApiError(exc.code, parsed, url) from None
+
+
+class Client:
+    """Zero-dependency Python client for ${meta.title}."""
+
+    def __init__(
+        self,
+        options: dict[str, Any] | None = None,
+        *,
+        base_url: str | None = None,
+        base_urls: dict[str, str] | None = None,
+        token: str | None = None,
+        cookie: str | None = None,
+        headers: dict[str, str] | None = None,
+        query: dict[str, Any] | None = None,
+        timeout: float = 30.0,
+    ) -> None:
+        env_headers_raw = os.environ.get(${pyStr(`${meta.envPrefix}_HEADERS`)})
+        env_headers: dict[str, str] = json.loads(env_headers_raw) if env_headers_raw else {}
+        opts = dict(options or {})
+        merged_headers = dict(env_headers)
+        if opts.get("headers"):
+            merged_headers.update(opts["headers"])
+        if headers:
+            merged_headers.update(headers)
+
+        resolved_base_url = (
+            base_url
+            if base_url is not None
+            else opts.get("base_url", opts.get("baseUrl", os.environ.get(${pyStr(`${meta.envPrefix}_BASE_URL`)})))
+        )
+        resolved_base_urls = (
+            base_urls if base_urls is not None else opts.get("base_urls", opts.get("baseUrls"))
+        )
+        resolved_token = (
+            token if token is not None else opts.get("token", os.environ.get(${pyStr(`${meta.envPrefix}_TOKEN`)}))
+        )
+        resolved_cookie = (
+            cookie if cookie is not None else opts.get("cookie", os.environ.get(${pyStr(`${meta.envPrefix}_COOKIE`)}))
+        )
+        resolved_query = query if query is not None else opts.get("query")
+        resolved_timeout = float(opts.get("timeout", timeout))
+
+        self.options: dict[str, Any] = {
+            "base_url": resolved_base_url,
+            "base_urls": resolved_base_urls,
+            "token": resolved_token,
+            "cookie": resolved_cookie,
+            "headers": merged_headers or None,
+            "query": resolved_query,
+            "timeout": resolved_timeout,
+        }
+
+    def call(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        _opts: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        """Call any inferred endpoint by camelCase or snake_case name."""
+        ep_key = name if name in ENDPOINTS else _SNAKE_TO_ENDPOINT.get(name, "")
+        ep = ENDPOINTS.get(ep_key)
+        if not ep:
+            known = ", ".join(ENDPOINTS.keys())
+            raise KeyError(f"Unknown endpoint {name!r}. Known: {known}")
+        merged_args: dict[str, Any] = {}
+        if args is not None:
+            merged_args.update(args)
+        if kwargs:
+            merged_args.update(kwargs)
+        merged_opts = dict(self.options)
+        if _opts:
+            merged_opts.update({k: v for k, v in _opts.items() if v is not None})
+        return call_endpoint(ep, merged_args, merged_opts)
+
+${methodBlocks.join('\n\n')}
+
+
+def create_client(options: dict[str, Any] | None = None, **kwargs: Any) -> Client:
+    """Create a configured Client instance."""
+    return Client(options, **kwargs)
 `;
 }
 
@@ -343,7 +751,8 @@ Unofficial, reverse-engineered client. ${endpoints.length} endpoints, ${endpoint
 ## How to call it
 
 - **MCP** (preferred inside agents): the \`${meta.slug}-api\` server exposes every read-only endpoint as a tool.
-- **Code**: \`import { Client } from './${meta.slug}-api/index.mjs'; const api = new Client(); await api.${endpoints[0]?.name || 'call'}({ ... })\`
+- **TypeScript / JS**: \`import { Client } from './${meta.slug}-api/index.mjs'; const api = new Client(); await api.${endpoints[0]?.name || 'call'}({ ... })\`
+- **Python**: \`from client import Client; api = Client(); api.${endpoints[0] ? snake(endpoints[0].name) : 'call'}(...)\`
 - Auth comes from environment variables, never from files in the repo: ${meta.auth.length ? meta.auth.map((a) => `\`${a.name}\` (${a.type})`).join(', ') : 'none detected'} → set \`${meta.envPrefix}_TOKEN\`, \`${meta.envPrefix}_COOKIE\` or \`${meta.envPrefix}_HEADERS\` (JSON).
 
 ## Endpoints
@@ -421,18 +830,28 @@ Unofficial client for **${meta.title}**, generated by [api-anything](https://git
 
 | File | What |
 |---|---|
-| \`index.mjs\` + \`index.d.ts\`/\`.d.mts\` | Typed, zero-dependency SDK (Node ≥ 18, Deno, Bun, browsers) |
+| \`index.mjs\` + \`index.d.ts\`/\`.d.mts\` | Typed, zero-dependency JS/TS SDK (Node ≥ 18, Deno, Bun, browsers) |
+| \`client.py\` | Typed, zero-dependency Python 3.9+ SDK (\`urllib.request\`) |
 | \`mcp-server.mjs\` | MCP server: every read-only endpoint is a tool |
 | \`SKILL.md\` | Agent skill describing the API |
 | \`openapi.json\` | OpenAPI 3.1 spec |
 | \`verify-contract.mjs\` | Replays recorded requests and checks the schema still matches |
 
-## SDK
+## TypeScript / JS SDK
 
 \`\`\`js
 import { Client } from './index.mjs';
 const api = new Client({ token: process.env.${meta.envPrefix}_TOKEN });
 console.log(await api.${endpoints[0]?.name || 'call'}(${JSON.stringify(endpoints[0] && endpoints[0].replay.length ? replayArgs(endpoints[0]) : {})}));
+\`\`\`
+
+## Python SDK
+
+\`\`\`python
+from client import Client
+
+api = Client()  # reads ${meta.envPrefix}_TOKEN / ${meta.envPrefix}_COOKIE / ${meta.envPrefix}_BASE_URL
+print(api.${endpoints[0] ? snake(endpoints[0].name) : 'call'}())
 \`\`\`
 
 ## MCP
@@ -459,6 +878,7 @@ export function writeAll(outDir: string, endpoints: InferredEndpoint[], meta: Bu
     'index.mjs': genIndex(endpoints, meta),
     'index.d.ts': genDts(endpoints, meta),
     'index.d.mts': genDts(endpoints, meta),
+    'client.py': genPythonClient(endpoints, meta),
     'mcp-server.mjs': genMcpServer(meta),
     'openapi.json': JSON.stringify(genOpenApi(endpoints, meta), null, 2) + '\n',
     'SKILL.md': genSkill(endpoints, meta),

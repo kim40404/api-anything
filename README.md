@@ -2,16 +2,17 @@
 
 # api-anything
 
-**Any website → a typed SDK, an MCP server, OpenAPI 3.1 spec, and an agent skill — compiled deterministically from your own browser session and verified against the live site.**
+**Any website → a typed TypeScript & Python SDK, an MCP server, OpenAPI 3.1 spec, and an agent skill — compiled deterministically from your own browser session and verified against the live site.**
 
 [![CI](https://github.com/kim40404/api-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/api-anything/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.9%2B%20SDK-3776AB?logo=python&logoColor=white)
 ![Runtime Dependencies](https://img.shields.io/badge/runtime%20deps-0-brightgreen)
 ![Node](https://img.shields.io/badge/node-%3E%3D18.17-339933?logo=node.js&logoColor=white)
 ![Live Verified](https://img.shields.io/badge/live%20verified-100%25-success)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-Use any web application normally in a real browser for 60 seconds. `api-anything` captures the network trace, strips static noise and ad trackers, infers parameterized REST & GraphQL contracts with merged JSON Schemas, emits a zero-dependency TypeScript/ESM client + stdio MCP server, and replays every read endpoint live to prove the contract holds — **without scraping HTML, calling an LLM, or writing a single secret to disk**.
+Use any web application normally in a real browser for 60 seconds. `api-anything` captures the network trace, strips static noise and ad trackers, infers parameterized REST & GraphQL contracts with merged JSON Schemas, emits zero-dependency **TypeScript/ESM** (`index.mjs` + `.d.ts`) and **Python 3.9+** (`client.py`) SDKs + a stdio MCP server, and replays every read endpoint live to prove the contract holds — **without scraping HTML, calling an LLM, or writing a single secret to disk**.
 
 ```bash
 npx api-anything-cli https://the-site-you-use.com
@@ -38,7 +39,7 @@ npx api-anything-cli https://the-site-you-use.com
     search              GET    shop.example/api/v1/search                 ×1
     getCategories       POST   shop.example/graphql #GetCategories        ×1
 
-✔ wrote 11 files to ./shop-api
+✔ wrote 12 files to ./shop-api
   auth: authorization, query:api_key → set SHOP_TOKEN / SHOP_COOKIE / SHOP_HEADERS
 
 Verifying against the live site (read endpoints only)…
@@ -55,8 +56,50 @@ Verifying against the live site (read endpoints only)…
 
 ---
 
+## In Plain English — What Problem Does This Solve?
+
+### The Real Problem
+Half the web apps you use every day — internal company dashboards, vendor portals, regional marketplaces, legacy SaaS tools — **do not offer a public API, an official SDK, or an MCP server**. Automating them or connecting an AI coding agent usually leaves you with two bad options:
+1. **Fragile browser scrapers** that boot headless Chromium on every call (`2s–15s` latency) and break the moment a frontend deploy changes a CSS class name.
+2. **Naive HAR-to-code converters** that hardcode your live `Cookie` / `Bearer` tokens straight into source files and never test whether the generated code actually works.
+
+### How `api-anything` Solves It
+Every modern web app *already* talks to a clean JSON or GraphQL API under the hood. When you click through a site for 60 seconds in your own browser session, `api-anything` acts as a **deterministic API compiler**: it filters out static assets and ad trackers, collapses dynamic URLs (`/products/101`, `/products/102` → `/products/{productId}`), merges response schemas across every observed sample, **strips 100% of recorded credential values**, and replays read-only endpoints against the live server to prove the generated contracts pass.
+
+### What You Get in 60 Seconds
+One command produces a self-contained **12-file API bundle** ready for scripts, backend services, and AI agents:
+- **Typed TypeScript / ESM SDK** (`index.mjs` + `index.d.ts` / `index.d.mts`) — zero dependencies, strict inferred types.
+- **Zero-Dependency Python 3.9+ SDK** (`client.py`) — idiomatic `snake_case` methods built purely on Python's stdlib `urllib.request`.
+- **Write-Safe MCP Server** (`mcp-server.mjs`) — drop into Claude Code, Cursor, Windsurf, or Claude Desktop (read-only tools exposed by default; mutations gated behind `<SLUG>_ALLOW_WRITES=1`).
+- **OpenAPI 3.1 + Agent Skill + Live Contract Tests** (`openapi.json`, `SKILL.md`, `verify-contract.mjs`).
+
+**Call it from TypeScript / Node.js / Bun / Deno:**
+
+```ts
+import { Client } from './shop-api/index.mjs';
+
+const api = new Client(); // reads SHOP_TOKEN / SHOP_COOKIE / SHOP_BASE_URL from env
+const { items } = await api.listProducts({ page: 1, limit: 20 });
+const product = await api.getProduct({ productId: items[0].id });
+console.log(product.name, product.price);
+```
+
+**Or call the exact same API from Python 3.9+ (zero `pip install` needed):**
+
+```python
+from client import Client
+
+api = Client()  # reads SHOP_TOKEN / SHOP_COOKIE / SHOP_BASE_URL from os.environ
+page = api.list_products(page=1, limit=20)
+product = api.get_product(product_id=page["items"][0]["id"])
+print(product["name"], product["price"])
+```
+
+---
+
 ## Table of Contents
 
+- [In Plain English — What Problem Does This Solve?](#in-plain-english--what-problem-does-this-solve)
 - [Before vs. After](#before-vs-after)
 - [System Architecture](#system-architecture)
 - [Endpoint & Schema Inference Internals](#endpoint--schema-inference-internals)
@@ -85,7 +128,7 @@ Most tools for automating sites without public APIs force an unpleasant trade-of
 | **Credential hygiene** | Persistent profile or plaintext cookies in scripts | Frequently leaks `Authorization`, `Cookie`, or `?api_key=` into code | **Zero-secret guarantee: auth detected by header/param name only; read from env vars at runtime** |
 | **Agent write safety** | Arbitrary clicks can mutate or delete production state | Exposes `POST`/`DELETE` alongside `GET` indiscriminately | **Read-only MCP tools by default; mutating endpoints gated behind `<SLUG>_ALLOW_WRITES=1`** |
 | **Determinism & cost** | Requires vision/DOM LLM tokens on every execution | Requires LLM tokens at generation time; non-repeatable | **100% deterministic TypeScript compiler pipeline — runs offline, free, reproducible** |
-| **Deliverables** | Ad-hoc text or JSON snippets | Partial client stub | **Typed ESM SDK + `.d.ts`/`.d.mts` + stdio MCP server + OpenAPI 3.1 + `SKILL.md` + CI contract suite** |
+| **Deliverables** | Ad-hoc text or JSON snippets | Partial client stub | **Typed TS/ESM SDK + Python 3.9+ SDK (`client.py`) + stdio MCP server + OpenAPI 3.1 + `SKILL.md` + CI contract suite** |
 
 **Before (`puppeteer` / DOM scraping + leaked tokens):**
 
@@ -142,7 +185,7 @@ flowchart LR
   end
 
   subgraph S4["4. Multi-Target Codegen"]
-    SDK["Typed ESM SDK + .d.ts/.d.mts"]
+    SDK["Typed TS/ESM SDK + Python 3.9+ client.py"]
     MCP["Stdio JSON-RPC 2.0 MCP Server"]
     OAS["OpenAPI 3.1 + SKILL.md + CI Suite"]
   end
@@ -181,7 +224,7 @@ sequenceDiagram
 
   Compiler->>Compiler: Strip static assets, trackers & secret header/query values
   Compiler->>Compiler: Infer path templates, GraphQL ops & merged JSON Schemas
-  Compiler->>Bundle: Emit index.mjs, index.d.ts, mcp-server.mjs, openapi.json, SKILL.md
+  Compiler->>Bundle: Emit index.mjs, index.d.ts, client.py, mcp-server.mjs, openapi.json, SKILL.md
 
   Compiler->>Bundle: Dynamic import Client (read-only endpoints only)
   Bundle->>Live: Replay sanitized GET & GraphQL query calls (env auth)
@@ -254,6 +297,7 @@ shop-api/
 ├── index.mjs            # Zero-dependency ESM SDK (Client, createClient, ApiError, ENDPOINTS)
 ├── index.d.ts           # Strict TypeScript declarations for NodeNext / Bundler / CommonJS TS consumers
 ├── index.d.mts          # Strict ESM TypeScript declarations
+├── client.py            # Zero-dependency Python 3.9+ typed SDK (Client, create_client, ApiError, ENDPOINTS)
 ├── endpoints.mjs        # Compact runtime routing table + JSON Schemas for params & responses
 ├── mcp-server.mjs       # Executable stdio MCP server (protocol 2025-06-18, zero external SDK needed)
 ├── SKILL.md             # Agent skill manifest: endpoint table, env-var auth instructions & safety rules
@@ -291,6 +335,35 @@ try {
 }
 ```
 
+### Calling the Generated Python 3.9+ SDK (`client.py`)
+
+Works out of the box on **Python >= 3.9** using only the standard library (`urllib.request`, `urllib.parse`, `json`, `os`) — no virtualenv or third-party dependencies required:
+
+```python
+from client import Client, ApiError
+
+api = Client(
+    # Defaults to SHOP_BASE_URL, SHOP_TOKEN, SHOP_COOKIE, SHOP_HEADERS in os.environ
+    base_urls={"https://api.shop.example": "https://staging-api.shop.example"},
+)
+
+try:
+    page1 = api.list_products(page=1, limit=10)
+    detail = api.get_product(product_id=page1["items"][0]["id"])
+    cats = api.get_categories(variables={"limit": 5})
+    print(detail["name"], cats["data"]["categories"])
+except ApiError as err:
+    print(f"HTTP {err.status} from {err.url}: {err.body}")
+```
+
+A standalone Python CLI companion is also included at [`python/har_inspect.py`](python/har_inspect.py) to inspect HAR files, validate generated `client.py` bundles, or invoke endpoints directly from Python:
+
+```bash
+python python/har_inspect.py inspect shop.har
+python python/har_inspect.py validate ./shop-api
+python python/har_inspect.py call ./shop-api list_products --args '{"page": 1, "limit": 5}'
+```
+
 ### Wiring the Generated MCP Server (Claude Code, Cursor, Windsurf, Claude Desktop)
 
 Add the generated `mcp-server.mjs` directly to `.mcp.json` or `claude_desktop_config.json`:
@@ -319,7 +392,7 @@ Reverse-engineered internal APIs run against real user accounts. `api-anything` 
 ### 1. Zero-Secret Code Generation
 
 - **Never persisted to generated files**: Request header values (`Authorization`, `Cookie`, `X-CSRF-Token`, `X-Api-Key`, etc.) are discarded during `extractSamples` / `writeAll`. Sensitive query parameters matching `SENSITIVE_QUERY` (`api_key`, `token`, `access_token`, `refresh_token`, `sig`, `signature`, `x-amz-*`, `sessionid`, `password`, `secret`, `client_secret`, `code`) are stripped from `endpoint.query` **and** scrubbed from `endpoint.replay[].url` before `api-anything.json` or `verify-contract.mjs` is written.
-- **Automated leak assertions**: `test/e2e.test.js` records authenticated traffic containing live bearer tokens and `?api_key=SECRET-KEY-SHOULD-NOT-LEAK` query strings, builds the full 11-file bundle, and scans every byte on disk to guarantee zero leakage.
+- **Automated leak assertions**: `test/e2e.test.js` records authenticated traffic containing live bearer tokens and `?api_key=SECRET-KEY-SHOULD-NOT-LEAK` query strings, builds the full 12-file bundle (including `index.mjs` and `client.py`), and scans every byte on disk to guarantee zero leakage.
 - **Local-only artifacts**: Raw `*.har` recordings and `~/.api-anything/profiles/<host>` Chromium profiles contain your active session and must remain local (`.gitignore` excludes `*.har` by default).
 
 ### 2. Runtime Environment Variable Contract
@@ -331,7 +404,7 @@ Generated SDKs and MCP servers resolve credentials exclusively from environment 
 | `<SLUG>_TOKEN` | SDK & MCP | Sent as `Authorization: Bearer <token>` (or verbatim if prefixed with `Bearer `, `Basic `, or `Token `) |
 | `<SLUG>_COOKIE` | SDK & MCP | Sent as the `Cookie` request header |
 | `<SLUG>_HEADERS` | SDK & MCP | JSON object of extra headers (e.g. `'{"x-csrf-token":"..."}'`) merged into every call |
-| `<SLUG>_BASE_URL` | MCP | Overrides the upstream origin for all MCP tool calls |
+| `<SLUG>_BASE_URL` | TS SDK, Python SDK & MCP | Overrides the upstream origin for all API and MCP tool calls |
 | `<SLUG>_ALLOW_WRITES` | MCP | Set to `'1'` (or pass `--allow-writes`) to expose `POST` / `PUT` / `PATCH` / `DELETE` / GraphQL `mutation` tools |
 | `<SLUG>_MAX_CHARS` | MCP | Truncates oversized JSON tool responses to protect agent context windows (default: `60000`) |
 
@@ -376,7 +449,7 @@ const { entries, samples, auth } = parseHar(harPath, {
 });
 const endpoints: InferredEndpoint[] = inferEndpoints(samples);
 
-// 3. Emit the complete 11-file SDK + MCP + OpenAPI bundle
+// 3. Emit the complete 12-file TypeScript + Python SDK + MCP + OpenAPI bundle
 const bundle: GeneratedBundle = generateBundle(harPath, {
   out: './shop-api',
   name: 'shop',
@@ -463,6 +536,12 @@ jobs:
 
 When an upstream route changes shape, `node --test` fails with the exact JSONPath diff (e.g. `$.items[0].price: expected number, got string`), telling you it is time to re-run `api-anything record`.
 
+For one-step shell automation across staging or CI environments (`record → build → live verify → contract suite → Python SDK validation` with automatic temporary HAR cleanup), use [`scripts/capture-and-verify.sh`](scripts/capture-and-verify.sh):
+
+```bash
+SHOP_TOKEN="$STAGING_TOKEN" ./scripts/capture-and-verify.sh https://staging.shop.example -n shop -o ./shop-api
+```
+
 ---
 
 ## Agent Skill Integration
@@ -493,13 +572,14 @@ npm run typecheck    # Strict tsc --noEmit check across src/**/*.ts
 npm test             # Builds dist/ + runs unit & full E2E suite:
                      #   - local zero-dep demo shop server (REST + auth + form + GraphQL)
                      #   - synthetic HAR + real headless Chromium Playwright capture
-                     #   - bundle codegen + zero-secret disk scan
+                     #   - 12-file bundle codegen + zero-secret disk scan
                      #   - live verification (unauthenticated vs authenticated)
-                     #   - generated SDK execution + MCP stdio JSON-RPC server (read-only & write-gated)
+                     #   - generated TS/ESM SDK + live Python client.py execution + MCP stdio JSON-RPC server
                      #   - generated verify-contract.mjs execution + strict tsc check on generated .d.ts
+python python/har_inspect.py --self-test   # Runs standalone Python HAR inspector & client.py self-tests
 ```
 
-A complete reference bundle (demo shop HAR + generated 11-file client & verification report) is available in [`examples/demo-shop`](examples/demo-shop).
+A complete reference bundle (demo shop HAR + generated 12-file TypeScript/Python client & verification report) is available in [`examples/demo-shop`](examples/demo-shop).
 
 ---
 
@@ -508,7 +588,8 @@ A complete reference bundle (demo shop HAR + generated 11-file client & verifica
 - [ ] Auto-pagination async iterators (`for await (const item of api.listProductsAll())`)
 - [ ] WebSocket & Server-Sent Events (`text/event-stream`) frame capture and typed stream generators
 - [ ] Incremental HAR merge (`api-anything merge old.har new.har`) to expand existing bundles without losing prior endpoints
-- [ ] Python (`httpx` + Pydantic v2) SDK codegen target
+- [x] Zero-dependency Python 3.9+ (`client.py`) SDK codegen target
+- [ ] Async Python (`httpx` + Pydantic v2) optional codegen flavor
 - [ ] Community registry of verified, zero-secret site adapters
 
 ---

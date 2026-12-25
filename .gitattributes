@@ -1,3 +1,5 @@
 examples/** linguist-documentation=true
 fixtures/** linguist-vendored=true
 test/** linguist-vendored=true
+*.sh text eol=lf
+*.py text eol=lf

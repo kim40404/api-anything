@@ -18,6 +18,8 @@
   "files": [
     "bin",
     "dist",
+    "python",
+    "scripts",
     "skills",
     "README.md",
     "LICENSE"
@@ -56,6 +58,7 @@
     "agent-skills",
     "scraping",
     "typescript",
+    "python",
     "api"
   ],
   "license": "MIT",

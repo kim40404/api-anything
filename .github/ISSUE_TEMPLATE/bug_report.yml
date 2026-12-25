@@ -1,0 +1,61 @@
+name: Bug Report
+description: Report a bug in HAR parsing, endpoint/schema inference, generated TypeScript/Python SDKs, or MCP servers
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Security Reminder:** Never upload or paste raw `.har` files, `Cookie` headers, `Authorization` tokens, or live API keys from real accounts. Redact sensitive values or reproduce with a minimal synthetic HAR entry.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Stage / Artifact
+      description: Which part of `api-anything` encountered the issue?
+      options:
+        - "CLI: record (Playwright capture)"
+        - "CLI: inspect / HAR parser & filter"
+        - "Compiler: path parameterization / GraphQL splitting / schema inference"
+        - "Generated TypeScript / ESM SDK (index.mjs / index.d.ts)"
+        - "Generated Python SDK (client.py / python/har_inspect.py)"
+        - "Generated MCP Server (mcp-server.mjs)"
+        - "Live Verifier / Contract Suite (verify / verify-contract.mjs)"
+        - "OpenAPI 3.1 / SKILL.md output"
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What Happened?
+      description: Clear, concise description of the bug and the error message or unexpected output.
+      placeholder: "e.g. GraphQL persisted query without `query` string generated an empty `variables` schema..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction
+      description: Commands run and a sanitized sample request/response shape (redact all credentials and private domains).
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect `api-anything` or the generated bundle to produce?
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Node.js version, Python version (if using `client.py`), and `api-anything-cli` version.
+      placeholder: "Ubuntu 24.04 / Node v22.12.0 / Python 3.12.4 / api-anything-cli 0.1.0"
+    validations:
+      required: true

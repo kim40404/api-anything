@@ -10,7 +10,8 @@ Unofficial, reverse-engineered client. 7 endpoints, 6 read-only.
 ## How to call it
 
 - **MCP** (preferred inside agents): the `shop-api` server exposes every read-only endpoint as a tool.
-- **Code**: `import { Client } from './shop-api/index.mjs'; const api = new Client(); await api.createCartItem({ ... })`
+- **TypeScript / JS**: `import { Client } from './shop-api/index.mjs'; const api = new Client(); await api.createCartItem({ ... })`
+- **Python**: `from client import Client; api = Client(); api.create_cart_item(...)`
 - Auth comes from environment variables, never from files in the repo: `authorization` (bearer), `query:api_key` (query) → set `SHOP_TOKEN`, `SHOP_COOKIE` or `SHOP_HEADERS` (JSON).
 
 ## Endpoints

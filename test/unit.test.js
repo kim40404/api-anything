@@ -4,7 +4,7 @@ import { isIdLike, singular, camel, operationName, inferEndpoints } from '../dis
 import { inferSchema, mergeSchemas, validate, toTs } from '../dist/schema.js';
 import { extractSamples, detectAuth } from '../dist/har.js';
 import { slugFor, parseArgs, envPrefixFor } from '../dist/cli.js';
-import { parseHar, inferJsonSchema, generateBundle, verifyLive, recordHar } from '../dist/index.js';
+import { parseHar, inferJsonSchema, generateBundle, verifyLive, recordHar, snake, genPythonClient } from '../dist/index.js';
 import { buildRequest } from './helpers.js';
 
 test('id-like path segments', () => {
@@ -127,4 +127,8 @@ test('programmatic public API exports', () => {
   assert.equal(typeof generateBundle, 'function');
   assert.equal(typeof verifyLive, 'function');
   assert.equal(typeof recordHar, 'function');
+  assert.equal(typeof genPythonClient, 'function');
+  assert.equal(snake('listProductReviews'), 'list_product_reviews');
+  assert.equal(snake('getOAuthToken'), 'get_oauth_token');
+  assert.equal(snake('import'), 'import_');
 });
