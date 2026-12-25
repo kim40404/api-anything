@@ -1,6 +1,6 @@
 {
   "name": "api-anything-cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Turn any website into a typed SDK, an MCP server and an agent skill, from your own browser session. Verified against the live site.",
   "type": "module",
   "main": "./dist/index.js",
