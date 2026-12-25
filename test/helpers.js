@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { RUNTIME } from '../src/gen/runtime.js';
+import { RUNTIME } from '../dist/gen/runtime.js';
 
 /** Load the generated runtime as a module so its request builder can be unit-tested. */
 export async function buildRequest(ep, args, opts) {

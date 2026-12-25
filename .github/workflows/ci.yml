@@ -12,6 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - run: npm i --no-save playwright typescript
+      - run: npm install
       - run: npx playwright install chromium
+      - run: npm run typecheck
       - run: npm test

@@ -6,9 +6,9 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createShop } from '../fixtures/shop-server.mjs';
-import { buildFromHar } from '../src/cli.js';
-import { verify } from '../src/verify.js';
-import { record } from '../src/record.js';
+import { buildFromHar } from '../dist/cli.js';
+import { verify } from '../dist/verify.js';
+import { record } from '../dist/record.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'api-anything-'));

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isIdLike, singular, camel, operationName, inferEndpoints } from '../src/infer.js';
-import { inferSchema, mergeSchemas, validate, toTs } from '../src/schema.js';
-import { extractSamples, detectAuth } from '../src/har.js';
-import { slugFor, parseArgs, envPrefixFor } from '../src/cli.js';
+import { isIdLike, singular, camel, operationName, inferEndpoints } from '../dist/infer.js';
+import { inferSchema, mergeSchemas, validate, toTs } from '../dist/schema.js';
+import { extractSamples, detectAuth } from '../dist/har.js';
+import { slugFor, parseArgs, envPrefixFor } from '../dist/cli.js';
+import { parseHar, inferJsonSchema, generateBundle, verifyLive, recordHar } from '../dist/index.js';
 import { buildRequest } from './helpers.js';
 
 test('id-like path segments', () => {
@@ -107,4 +108,23 @@ test('runtime request builder', async () => {
   assert.equal(post.init.headers.authorization, 'Basic zz');
   const gql = await buildRequest({ ...ep, method: 'POST', path: '/graphql', graphql: { operationName: 'Op', query: 'query Op { a }' } }, { variables: { x: 1 } });
   assert.deepEqual(JSON.parse(gql.init.body), { operationName: 'Op', query: 'query Op { a }', variables: { x: 1 } });
+});
+
+test('programmatic public API exports', () => {
+  const parsed = parseHar({
+    log: {
+      version: '1.2',
+      entries: [
+        entry('GET', 'https://shop.test/api/v1/orders/42', 200, 'application/json', '{"id":42,"paid":true}', {
+          headers: [{ name: 'X-Api-Key', value: 'top-secret' }],
+        }),
+      ],
+    },
+  });
+  assert.equal(parsed.samples.length, 1);
+  assert.deepEqual(parsed.auth, [{ name: 'x-api-key', type: 'header' }]);
+  assert.deepEqual(inferJsonSchema({ ok: true }), { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] });
+  assert.equal(typeof generateBundle, 'function');
+  assert.equal(typeof verifyLive, 'function');
+  assert.equal(typeof recordHar, 'function');
 });

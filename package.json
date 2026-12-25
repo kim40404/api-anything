@@ -3,18 +3,31 @@
   "version": "0.1.0",
   "description": "Turn any website into a typed SDK, an MCP server and an agent skill, from your own browser session. Verified against the live site.",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "bin": {
     "api-anything": "bin/api-anything.js"
   },
   "files": [
     "bin",
-    "src",
+    "dist",
     "skills",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run build",
+    "test": "node --test",
+    "prepack": "npm run build"
   },
   "engines": {
     "node": ">=18.17"
@@ -27,6 +40,11 @@
       "optional": true
     }
   },
+  "devDependencies": {
+    "@types/node": "^18.19.80",
+    "playwright": "~1.61.1",
+    "typescript": "^5.8.3"
+  },
   "keywords": [
     "mcp",
     "mcp-server",
@@ -37,6 +55,7 @@
     "claude-code",
     "agent-skills",
     "scraping",
+    "typescript",
     "api"
   ],
   "license": "MIT",

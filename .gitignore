@@ -1,4 +1,6 @@
 node_modules/
+dist/
 *.har
-!examples/**/*.har
+!examples/demo-shop/shop.har
 .api-anything/
+.env
