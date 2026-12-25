@@ -5,6 +5,8 @@
 **Any website → a typed TypeScript & Python SDK, an MCP server, OpenAPI 3.1 spec, and an agent skill — compiled deterministically from your own browser session and verified against the live site.**
 
 [![CI](https://github.com/kim40404/api-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/api-anything/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/api-anything-cli?color=cb3837&logo=npm)](https://www.npmjs.com/package/api-anything-cli)
+[![Live Showcase](https://img.shields.io/badge/live%20demo-vercel-000000?logo=vercel)](https://kimsang-agent-suite.vercel.app/#api-anything)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.9%2B%20SDK-3776AB?logo=python&logoColor=white)
 ![Runtime Dependencies](https://img.shields.io/badge/runtime%20deps-0-brightgreen)
