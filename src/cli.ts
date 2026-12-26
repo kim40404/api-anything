@@ -4,6 +4,8 @@ import { inferEndpoints, summarize, type InferredEndpoint } from './infer.js';
 import { writeAll, describe, type BundleMeta } from './gen/index.js';
 import { verify, type VerifyReport } from './verify.js';
 import { record } from './record.js';
+import { runWizard } from './wizard.js';
+import { startMcpServer } from './mcp-server.js';
 
 export type CliFlagValue = string | boolean | Array<string | boolean>;
 
@@ -56,6 +58,8 @@ const HELP = `api-anything — any website → typed SDK + MCP server + agent sk
   api-anything build <file.har> [-o dir] [--name slug] [--host a.com,b.com] [--exclude cdn.com]
   api-anything inspect <file.har> [--host ...]  list the endpoints that would be generated
   api-anything verify <dir> [--token T] [--cookie C] [--header "K: V"] [--base-url URL]
+  api-anything wizard                        interactive guided menu for beginners
+  api-anything mcp                           start built-in stdio MCP server (HAR → SDK tools)
 
 Output (<dir>): index.mjs + index.d.ts (TS/ESM SDK), client.py (Python SDK), mcp-server.mjs, SKILL.md, openapi.json, verify-contract.mjs
 Secrets (tokens, cookies, api keys) are never written to the output. Auth is read from env vars at run time.`;
@@ -185,6 +189,15 @@ function printVerify(r: VerifyReport): void {
 }
 
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
+  if (argv.length === 0 && Boolean(process.stdin.isTTY && process.stdout.isTTY)) {
+    try {
+      return await runWizard();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error(`✖ ${msg}`);
+      return 1;
+    }
+  }
   const a = parseArgs(argv);
   let [cmd, target] = a._;
   if (cmd && /^https?:\/\//.test(cmd)) {
@@ -193,6 +206,13 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   }
   try {
     switch (cmd) {
+      case 'wizard': {
+        return await runWizard();
+      }
+      case 'mcp': {
+        await startMcpServer();
+        return 0;
+      }
       case 'record': {
         if (!target) throw new Error('usage: api-anything record <url> [-o site.har]');
         const har = await record(target, {

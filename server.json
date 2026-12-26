@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
+  "name": "io.github.kim40404/api-anything",
+  "description": "Compile HAR captures into zero-secret TS & Python SDKs, MCP servers, and OpenAPI 3.1 specs.",
+  "version": "0.1.2",
+  "repository": {
+    "url": "https://github.com/kim40404/api-anything",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registry_type": "npm",
+      "identifier": "api-anything-cli",
+      "version": "0.1.2",
+      "transport": {
+        "type": "stdio"
+      },
+      "package_arguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

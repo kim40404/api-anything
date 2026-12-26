@@ -99,3 +99,18 @@ export {
   type BuildFromHarOptions,
   type GeneratedBundle,
 } from './cli.js';
+
+export {
+  WIZARD_MENU,
+  runWizard,
+  type WizardOptions,
+} from './wizard.js';
+
+export {
+  MCP_SERVER_NAME,
+  MCP_SERVER_VERSION,
+  MCP_TOOLS,
+  startMcpServer,
+  type McpServerOptions,
+  type McpToolDefinition,
+} from './mcp-server.js';

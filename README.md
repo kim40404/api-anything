@@ -5,6 +5,7 @@
 **Any website → a typed TypeScript & Python SDK, an MCP server, OpenAPI 3.1 spec, and an agent skill — compiled deterministically from your own browser session and verified against the live site.**
 
 [![CI](https://github.com/kim40404/api-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/api-anything/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/kim40404/api-anything/badge)](https://scorecard.dev/viewer/?uri=github.com/kim40404/api-anything)
 [![npm version](https://img.shields.io/npm/v/api-anything-cli?color=cb3837&logo=npm)](https://www.npmjs.com/package/api-anything-cli)
 [![Live Showcase](https://img.shields.io/badge/live%20demo-vercel-000000?logo=vercel)](https://kimsang-agent-suite.vercel.app/#api-anything)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
@@ -99,9 +100,66 @@ print(product["name"], product["price"])
 
 ---
 
+## Zero-Code Quickstart (For Prompt Engineers, Vibe Coders & Beginners)
+
+No CLI flags or reverse-engineering experience needed — pick whichever workflow matches how you build:
+
+### 1. Copy-Paste 1 Prompt (Claude Code, Cursor, Windsurf, Codex)
+
+Drop a saved `.har` capture (from browser *DevTools → Network → Right-click → Save all as HAR with content*) into your workspace, or give your AI coding agent a target URL and paste:
+
+```text
+Use npx -y api-anything-cli to inspect and compile my .har capture (or record https://the-site-i-use.com) into ./site-api, verify the read-only endpoints, add *.har to .gitignore so no session tokens are committed, and wire ./site-api/mcp-server.mjs into my MCP config.
+```
+
+### 2. 1-Line Chat Plugin (Built-in MCP Server)
+
+Give your AI assistant native `api_anything_inspect_har`, `api_anything_build_sdk`, and `api_anything_verify_sdk` tools so it can turn `.har` captures into SDKs & MCP servers directly from chat:
+
+```bash
+claude mcp add api-anything -- npx -y api-anything-cli mcp
+```
+
+Or add to **Claude Desktop** (`claude_desktop_config.json`) / **Cursor** (`.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "api-anything": {
+      "command": "npx",
+      "args": ["-y", "api-anything-cli", "mcp"]
+    }
+  }
+}
+```
+
+### 3. Interactive Guided Wizard
+
+Run `api-anything` in an interactive terminal (or invoke `wizard` explicitly) for a step-by-step numbered menu covering live Chromium capture, `.har` compilation, endpoint inspection, and live contract verification:
+
+```bash
+npx api-anything-cli wizard
+# Or simply run with no arguments in any interactive terminal:
+npx api-anything-cli
+```
+
+### 4. 3-Line GitHub Action
+
+Compile committed or CI-captured `.har` fixtures into fresh TypeScript & Python SDKs, MCP servers, and OpenAPI 3.1 specs automatically on every push:
+
+```yaml
+- uses: kim40404/api-anything@v0.1.2
+  with:
+    har: ./captures/shop.har
+    out-dir: ./generated-shop-api
+```
+
+---
+
 ## Table of Contents
 
 - [In Plain English — What Problem Does This Solve?](#in-plain-english--what-problem-does-this-solve)
+- [Zero-Code Quickstart (For Prompt Engineers, Vibe Coders & Beginners)](#zero-code-quickstart-for-prompt-engineers-vibe-coders--beginners)
 - [Before vs. After](#before-vs-after)
 - [System Architecture](#system-architecture)
 - [Endpoint & Schema Inference Internals](#endpoint--schema-inference-internals)
@@ -482,6 +540,8 @@ api-anything record <url> [options]        capture browser session traffic to a 
 api-anything inspect <file.har> [options]  preview inferred endpoints & auth schemes without writing files
 api-anything build <file.har> [options]    compile a HAR archive into an SDK + MCP + OpenAPI bundle
 api-anything verify <dir> [options]        replay read-only calls live & validate response schemas
+api-anything wizard                        launch interactive step-by-step guided menu
+api-anything mcp                           start built-in stdio MCP server (inspect, build & verify tools)
 ```
 
 ### Subcommands & Flags

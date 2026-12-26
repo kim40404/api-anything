@@ -5,7 +5,7 @@ import { toTs, type JsonSchemaNode } from '../schema.js';
 import type { AuthDescriptor } from '../har.js';
 import type { ApiSummary, GraphqlOperationInfo, InferredEndpoint, PrimitiveParamType } from '../infer.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.2';
 
 export interface BundleMeta extends ApiSummary {
   slug: string;

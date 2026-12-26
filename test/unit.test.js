@@ -4,7 +4,21 @@ import { isIdLike, singular, camel, operationName, inferEndpoints } from '../dis
 import { inferSchema, mergeSchemas, validate, toTs } from '../dist/schema.js';
 import { extractSamples, detectAuth } from '../dist/har.js';
 import { slugFor, parseArgs, envPrefixFor } from '../dist/cli.js';
-import { parseHar, inferJsonSchema, generateBundle, verifyLive, recordHar, snake, genPythonClient } from '../dist/index.js';
+import {
+  parseHar,
+  inferJsonSchema,
+  generateBundle,
+  verifyLive,
+  recordHar,
+  snake,
+  genPythonClient,
+  runWizard,
+  WIZARD_MENU,
+  startMcpServer,
+  MCP_TOOLS,
+  MCP_SERVER_NAME,
+  MCP_SERVER_VERSION,
+} from '../dist/index.js';
 import { buildRequest } from './helpers.js';
 
 test('id-like path segments', () => {
@@ -128,6 +142,12 @@ test('programmatic public API exports', () => {
   assert.equal(typeof verifyLive, 'function');
   assert.equal(typeof recordHar, 'function');
   assert.equal(typeof genPythonClient, 'function');
+  assert.equal(typeof runWizard, 'function');
+  assert.match(WIZARD_MENU, /1\) Record a live website/);
+  assert.equal(typeof startMcpServer, 'function');
+  assert.equal(MCP_SERVER_NAME, 'api-anything');
+  assert.equal(MCP_SERVER_VERSION, '0.1.2');
+  assert.equal(MCP_TOOLS.length, 3);
   assert.equal(snake('listProductReviews'), 'list_product_reviews');
   assert.equal(snake('getOAuthToken'), 'get_oauth_token');
   assert.equal(snake('import'), 'import_');

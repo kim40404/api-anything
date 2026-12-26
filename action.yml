@@ -1,0 +1,40 @@
+name: "API-Anything — HAR to Typed SDK, Python Client & MCP Compiler"
+author: "Kimsang Silalahi"
+description: "Compile browser HAR captures into zero-secret TypeScript & Python SDKs, MCP servers, and OpenAPI 3.1 specs in CI."
+branding:
+  icon: "cpu"
+  color: "purple"
+
+inputs:
+  har:
+    description: "Path to the browser .har network capture file."
+    required: true
+  out-dir:
+    description: "Output directory for the generated TypeScript & Python SDK, MCP server, and OpenAPI bundle."
+    required: false
+    default: "generated-api"
+  verify:
+    description: "Replay recorded read-only endpoints against the live server ('true' or 'false')."
+    required: false
+    default: "false"
+
+outputs:
+  out-dir:
+    description: "Path to the generated SDK bundle."
+    value: ${{ steps.build.outputs.out-dir }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: build
+      name: Compile HAR into Typed SDK, Python Client, MCP & OpenAPI
+      shell: bash
+      run: |
+        npx --yes api-anything-cli build "${{ inputs.har }}" -o "${{ inputs.out-dir }}"
+        echo "out-dir=${{ inputs.out-dir }}" >> "$GITHUB_OUTPUT"
+    - id: verify
+      name: Verify read-only endpoints live
+      if: ${{ inputs.verify == 'true' }}
+      shell: bash
+      run: |
+        npx --yes api-anything-cli verify "${{ inputs.out-dir }}"

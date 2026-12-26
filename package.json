@@ -1,6 +1,6 @@
 {
   "name": "api-anything-cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Turn any website into a typed SDK, an MCP server and an agent skill, from your own browser session. Verified against the live site.",
   "type": "module",
   "main": "./dist/index.js",
@@ -21,6 +21,7 @@
     "python",
     "scripts",
     "skills",
+    "server.json",
     "README.md",
     "LICENSE"
   ],
@@ -67,7 +68,7 @@
     "type": "git",
     "url": "git+https://github.com/kim40404/api-anything.git"
   },
-  "homepage": "https://github.com/kim40404/api-anything#readme",
+  "homepage": "https://kimsang-agent-suite.vercel.app/#api-anything",
   "bugs": {
     "url": "https://github.com/kim40404/api-anything/issues"
   }
