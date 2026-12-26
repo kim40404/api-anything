@@ -1,0 +1,8 @@
+node_modules
+dist
+.git
+docs/media
+test
+*.tgz
+.prove-it
+qa-report

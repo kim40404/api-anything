@@ -7,6 +7,7 @@
 [![CI](https://github.com/kim40404/api-anything/actions/workflows/ci.yml/badge.svg)](https://github.com/kim40404/api-anything/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/kim40404/api-anything/badge)](https://scorecard.dev/viewer/?uri=github.com/kim40404/api-anything)
 [![npm version](https://img.shields.io/npm/v/api-anything-cli?color=cb3837&logo=npm)](https://www.npmjs.com/package/api-anything-cli)
+[![api-anything MCP server](https://glama.ai/mcp/servers/kim40404/api-anything/badges/score.svg)](https://glama.ai/mcp/servers/kim40404/api-anything)
 [![Live Showcase](https://img.shields.io/badge/live%20demo-vercel-000000?logo=vercel)](https://kimsang-agent-suite.vercel.app/#api-anything)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.9%2B%20SDK-3776AB?logo=python&logoColor=white)
@@ -653,6 +654,15 @@ A complete reference bundle (demo shop HAR + generated 12-file TypeScript/Python
 - [x] Zero-dependency Python 3.9+ (`client.py`) SDK codegen target
 - [ ] Async Python (`httpx` + Pydantic v2) optional codegen flavor
 - [ ] Community registry of verified, zero-secret site adapters
+
+---
+
+## Try it on Glama
+
+The `api-anything` MCP server is listed on [Glama](https://glama.ai/mcp/servers/kim40404/api-anything), where you can:
+
+- browse the server's tools and check its quality score
+- test the server online using [MCP Inspector](https://glama.ai/mcp/inspector) before installing anything
 
 ---
 
