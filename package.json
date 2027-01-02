@@ -45,7 +45,7 @@
     }
   },
   "devDependencies": {
-    "@types/node": "^18.19.80",
+    "@types/node": "^25.9.13",
     "playwright": "~1.61.1",
     "typescript": "^5.8.3"
   },
